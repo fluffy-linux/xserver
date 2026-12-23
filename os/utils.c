@@ -91,6 +91,7 @@ __stdcall unsigned long GetTickCount(void);
 #if !defined(SYSV) && !defined(WIN32)
 #include <sys/resource.h>
 #endif
+#include <paths.h>
 #include <sys/stat.h>
 #include <ctype.h>              /* for isspace */
 #include <stdarg.h>
@@ -1363,7 +1364,7 @@ Popen(const char *command, const char *type)
             }
             close(pdes[1]);
         }
-        execl("/bin/sh", "sh", "-c", command, (char *) NULL);
+        execl(_PATH_BSHELL, "sh", "-c", command, (char *) NULL);
         _exit(127);
     }
 
