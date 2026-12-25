@@ -446,12 +446,22 @@ xwl_window_enable_viewport_for_output(struct xwl_window *xwl_window,
                                       struct xwl_emulated_mode *emulated_mode)
 {
     struct xwl_screen *xwl_screen = xwl_window->xwl_screen;
-    int width, height;
+    int width, height, output_width, output_height;
+
+    /* The viewport's destination is in surface coordinates.  Without
+     * xdg-output all we know is the output's mode, which is in pixels.
+     */
+    output_width = xwl_output->width;
+    output_height = xwl_output->height;
+    if (!xwl_output->xdg_output && xwl_output->scale > 1) {
+        output_width /= xwl_output->scale;
+        output_height /= xwl_output->scale;
+    }
 
     if (!xwl_window_has_viewport_enabled(xwl_window)) {
         DebugF("XWAYLAND: enabling viewport %dx%d -> %dx%d\n",
                emulated_mode->width, emulated_mode->height,
-               xwl_output->width, xwl_output->height);
+               output_width, output_height);
         xwl_window->viewport = wp_viewporter_get_viewport(xwl_window->xwl_screen->viewporter,
                                                           xwl_window->surface);
     }
@@ -465,11 +475,11 @@ xwl_window_enable_viewport_for_output(struct xwl_window *xwl_window,
                            wl_fixed_from_int(width),
                            wl_fixed_from_int(height));
     wp_viewport_set_destination(xwl_window->viewport,
-                                xwl_output->width,
-                                xwl_output->height);
+                                output_width,
+                                output_height);
 
-    xwl_window->viewport_scale_x = (float) width / xwl_output->width;
-    xwl_window->viewport_scale_y = (float) height / xwl_output->height;
+    xwl_window->viewport_scale_x = (float) width / output_width;
+    xwl_window->viewport_scale_y = (float) height / output_height;
     xwl_window_set_input_region(xwl_window, wInputShape(xwl_window->toplevel));
 }
 
