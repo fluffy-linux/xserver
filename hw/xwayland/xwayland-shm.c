@@ -344,6 +344,12 @@ xwl_shm_pixmap_get_wl_buffer(PixmapPtr pixmap)
     if (!xwl_pixmap)
         return NULL;
 
+    /* The compositor is about to read the picture.  Where a program can't
+     * share memory (WebAssembly), the mapping is a copy, and this writes what
+     * has changed in it to the file; elsewhere it does nothing.
+     */
+    msync(xwl_pixmap->data, xwl_pixmap->size, MS_ASYNC);
+
     return xwl_pixmap->buffer;
 }
 
