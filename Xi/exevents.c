@@ -1680,6 +1680,13 @@ ProcessTouchEvent(InternalEvent *ev, DeviceIntPtr dev)
     if (emulate_pointer && IsMaster(dev))
         CheckMotion(&ev->device_event, dev);
 
+    /* As ProcessDeviceEvent does for a pointer's event. The motion may have
+     * moved the server's time on (a window's cursor shown does), and a client
+     * can grab the pointer with its button press's time only if that isn't
+     * before the time of the implicit grab. */
+    if (!(ev->device_event.flags & TOUCH_REPLAYING))
+        NoticeEventTime(ev, dev);
+
     kbd = GetMaster(dev, KEYBOARD_OR_FLOAT);
     event_set_state(NULL, kbd, &ev->device_event);
     ev->device_event.corestate = event_get_corestate(NULL, kbd);
