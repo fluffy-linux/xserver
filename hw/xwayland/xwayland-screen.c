@@ -836,7 +836,8 @@ xwl_screen_update_global_surface_scale(struct xwl_screen *xwl_screen)
     if (xwl_screen->rootless)
         return FALSE;
 
-    if (xwl_screen->fullscreen)
+    /* A geometry is in pixels, and the viewport scales it to the output */
+    if (xwl_screen->fullscreen && xwl_screen->has_geometry)
         return FALSE;
 
     if (!xwl_screen->hidpi)
