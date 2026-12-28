@@ -754,8 +754,10 @@ static void
 output_handle_scale(void *data, struct wl_output *wl_output, int32_t factor)
 {
     struct xwl_output *xwl_output = data;
+    struct xwl_screen *xwl_screen = xwl_output->xwl_screen;
 
     xwl_output->scale = factor;
+    xwl_screen->finest_output_scale = max(xwl_screen->finest_output_scale, factor);
 }
 
 static void

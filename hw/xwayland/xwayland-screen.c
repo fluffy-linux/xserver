@@ -1014,6 +1014,7 @@ xwl_screen_init(ScreenPtr pScreen, int argc, char **argv)
     xorg_list_init(&xwl_screen->pending_wl_surface_destroy);
     xwl_screen->depth = 24;
     xwl_screen->global_surface_scale = 1;
+    xwl_screen->finest_output_scale = 1;
 
     if (!monitorResolution)
         monitorResolution = DEFAULT_DPI;
@@ -1032,6 +1033,12 @@ xwl_screen_init(ScreenPtr pScreen, int argc, char **argv)
                              &registry_listener, xwl_screen);
     xwl_screen_roundtrip(xwl_screen);
 
+    /* The finest output's: which one the window will be on isn't known yet,
+     * and clients come first. (The outputs, bound just now, tell theirs.) */
+    if (xwl_screen->hidpi) {
+        xwl_screen_roundtrip(xwl_screen);
+        monitorResolution *= xwl_screen->finest_output_scale;
+    }
 
     if (xwl_screen->fullscreen && xwl_screen->rootless) {
         ErrorF("error, cannot set fullscreen when running rootless\n");

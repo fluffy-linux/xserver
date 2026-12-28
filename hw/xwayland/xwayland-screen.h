@@ -49,6 +49,7 @@ struct xwl_screen {
     double height;
     int depth;
     int global_surface_scale;
+    int finest_output_scale;
     int output_name_serial;
     ScreenPtr screen;
     int wm_client_id;
