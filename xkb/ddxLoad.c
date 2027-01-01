@@ -47,10 +47,9 @@ THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "windowstr.h"
 #include <xkbsrv.h>
 
-#define	PRE_ERROR_MSG "\"The XKEYBOARD keymap compiler (xkbcomp) reports:\""
-#define	ERROR_PREFIX	"\"> \""
-#define	POST_ERROR_MSG1 "\"Errors from xkbcomp are not fatal to the X server\""
-#define	POST_ERROR_MSG2 "\"End of messages from xkbcomp\""
+#define	PRE_ERROR_MSG "The XKEYBOARD keymap compiler (xkbcomp) reports:"
+#define	ERROR_PREFIX	"> "
+#define	POST_ERROR_MSG1 "Errors from xkbcomp are not fatal to the X server"
 
 #if defined(WIN32)
 #define PATHSEPARATOR "\\"
@@ -123,6 +122,9 @@ RunXkbComp(xkbcomp_buffer_callback callback, void *userdata)
     const char *xkmfile = tmpname;
 #else
     const char *xkmfile = "-";
+    char program[PATH_MAX], basedir[PATH_MAX + 2], warnings[12], xkm[2 * PATH_MAX + 4];
+    char *command[16];
+    int n = 0;
 #endif
 
     snprintf(keymap, sizeof(keymap), "server-%s", display);
@@ -153,7 +155,7 @@ RunXkbComp(xkbcomp_buffer_callback callback, void *userdata)
 
     if (asprintf(&buf,
                  "\"%s%sxkbcomp\" -w %d %s -xkm \"%s\" "
-                 "-em1 %s -emp %s -eml %s \"%s%s.xkm\"",
+                 "-em1 \"%s\" -emp \"%s\" -eml \"%s\" \"%s%s.xkm\"",
                  xkbbindir, xkbbindirsep,
                  ((xkbDebugFlags < 2) ? 1 :
                   ((xkbDebugFlags > 10) ? 10 : (int) xkbDebugFlags)),
@@ -171,7 +173,29 @@ RunXkbComp(xkbcomp_buffer_callback callback, void *userdata)
     }
 
 #ifndef WIN32
-    out = Popen(buf, "w");
+    /* The words of buf, for no shell is run. */
+    snprintf(program, sizeof(program), "%s%sxkbcomp", xkbbindir, xkbbindirsep);
+    snprintf(warnings, sizeof(warnings), "%d",
+             (xkbDebugFlags < 2) ? 1 : ((xkbDebugFlags > 10) ? 10 : (int) xkbDebugFlags));
+    snprintf(xkm, sizeof(xkm), "%s%s.xkm", xkm_output_dir, keymap);
+    command[n++] = program;
+    command[n++] = (char *) "-w";
+    command[n++] = warnings;
+    if (XkbBaseDirectory != NULL) {
+        snprintf(basedir, sizeof(basedir), "-R%s", XkbBaseDirectory);
+        command[n++] = basedir;
+    }
+    command[n++] = (char *) "-xkm";
+    command[n++] = (char *) xkmfile;
+    command[n++] = (char *) "-em1";
+    command[n++] = (char *) PRE_ERROR_MSG;
+    command[n++] = (char *) "-emp";
+    command[n++] = (char *) ERROR_PREFIX;
+    command[n++] = (char *) "-eml";
+    command[n++] = (char *) POST_ERROR_MSG1;
+    command[n++] = xkm;
+    command[n] = NULL;
+    out = Popen(command, "w");
 #else
     out = fopen(tmpname, "w");
 #endif

@@ -91,7 +91,6 @@ __stdcall unsigned long GetTickCount(void);
 #if !defined(SYSV) && !defined(WIN32)
 #include <sys/resource.h>
 #endif
-#include <paths.h>
 #include <sys/stat.h>
 #include <ctype.h>              /* for isspace */
 #include <stdarg.h>
@@ -1287,7 +1286,8 @@ OsAbort(void)
 #if !defined(WIN32)
 /*
  * "safer" versions of system(3), popen(3) and pclose(3) which give up
- * all privs before running a command.
+ * all privs before running a command, and run it without a shell: the command
+ * is its words, the first one the program's path.
  *
  * This is based on the code in FreeBSD 2.2 libc.
  *
@@ -1302,7 +1302,7 @@ static struct pid {
 } *pidlist;
 
 void *
-Popen(const char *command, const char *type)
+Popen(char *const command[], const char *type)
 {
     struct pid *cur;
     FILE *iop;
@@ -1364,7 +1364,7 @@ Popen(const char *command, const char *type)
             }
             close(pdes[1]);
         }
-        execl(_PATH_BSHELL, "sh", "-c", command, (char *) NULL);
+        execvp(command[0], command);
         _exit(127);
     }
 
@@ -1386,7 +1386,7 @@ Popen(const char *command, const char *type)
     cur->next = pidlist;
     pidlist = cur;
 
-    DebugF("Popen: `%s', fp = %p\n", command, iop);
+    DebugF("Popen: `%s', fp = %p\n", command[0], iop);
 
     return iop;
 }

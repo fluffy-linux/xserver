@@ -155,7 +155,7 @@ static inline void *Fopen(const char *a, const char *b) { return fopen(a,b); }
 #else /* WIN32 */
 
 int System(const char *);
-void *Popen(const char *, const char *);
+void *Popen(char *const[], const char *);
 void *Fopen(const char *, const char *);
 int Fclose(void *f);
 int Pclose(void *f);
