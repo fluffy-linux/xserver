@@ -237,6 +237,7 @@ test_sha1 = [
     'libnettle',
     'libgcrypt',     # in debian base system
     'libcrypto',
+    'builtin',       # os/xsha1.c's own
 ]
 
 if get_option('sha1') != 'auto'
@@ -296,6 +297,9 @@ foreach t : test_sha1
                sha1_dep = openssl_dep
             endif
         endif
+    elif t == 'builtin'
+        sha1_found = true
+        sha1_dep = dependency('', required: false)
     endif
 
     if sha1_found

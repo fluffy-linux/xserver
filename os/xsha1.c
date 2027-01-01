@@ -262,6 +262,118 @@ x_sha1_final(void *ctx, unsigned char result[20])
     return 1;
 }
 
+#elif defined(HAVE_SHA1_IN_BUILTIN)     /* Our own: FIPS 180-4, 6.1 */
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*
+ * The server asks only whether it has a glyph already (render/glyph.c): no
+ * security rests on this, and a library of ciphers is much for it.
+ */
+struct sha1 {
+    uint32_t h[5];
+    uint64_t length;            /* in bytes */
+    unsigned char block[64];    /* its first length % 64 bytes are waiting */
+};
+
+static uint32_t
+rol(uint32_t x, int n)
+{
+    return x << n | x >> (32 - n);
+}
+
+static void
+sha1_block(uint32_t h[5], const unsigned char *p)
+{
+    uint32_t w[80], a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+
+    for (int i = 0; i < 80; i++) {
+        uint32_t f;
+
+        if (i < 16)
+            w[i] = (uint32_t) p[4 * i] << 24 | p[4 * i + 1] << 16 |
+                p[4 * i + 2] << 8 | p[4 * i + 3];
+        else
+            w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+
+        if (i < 20)
+            f = ((b & c) | (~b & d)) + 0x5a827999;
+        else if (i < 40)
+            f = (b ^ c ^ d) + 0x6ed9eba1;
+        else if (i < 60)
+            f = ((b & c) | (b & d) | (c & d)) + 0x8f1bbcdc;
+        else
+            f = (b ^ c ^ d) + 0xca62c1d6;
+
+        f += rol(a, 5) + e + w[i];
+        e = d;
+        d = c;
+        c = rol(b, 30);
+        b = a;
+        a = f;
+    }
+    h[0] += a;
+    h[1] += b;
+    h[2] += c;
+    h[3] += d;
+    h[4] += e;
+}
+
+void *
+x_sha1_init(void)
+{
+    struct sha1 *ctx = malloc(sizeof(*ctx));
+
+    if (!ctx)
+        return NULL;
+    *ctx = (struct sha1) {
+        .h = { 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0 }
+    };
+    return ctx;
+}
+
+int
+x_sha1_update(void *ctx, void *data, int size)
+{
+    struct sha1 *sha1 = ctx;
+    const unsigned char *p = data;
+
+    while (size > 0) {
+        int have = sha1->length % 64;
+        int n = size < 64 - have ? size : 64 - have;
+
+        memcpy(sha1->block + have, p, n);
+        sha1->length += n;
+        p += n;
+        size -= n;
+        if (have + n == 64)
+            sha1_block(sha1->h, sha1->block);
+    }
+    return 1;
+}
+
+int
+x_sha1_final(void *ctx, unsigned char result[20])
+{
+    struct sha1 *sha1 = ctx;
+    uint64_t bits = sha1->length * 8;
+    int have = sha1->length % 64;
+    unsigned char end[72] = { 0x80 };
+    int pad = (have < 56 ? 56 : 120) - have;
+
+    /* A one, zeros, and the length in the last block's last 8 bytes. */
+    for (int i = 0; i < 8; i++)
+        end[pad + i] = bits >> (56 - 8 * i);
+    x_sha1_update(sha1, end, pad + 8);
+
+    for (int i = 0; i < 20; i++)
+        result[i] = sha1->h[i / 4] >> (24 - 8 * (i % 4));
+    free(sha1);
+    return 1;
+}
+
 #else                           /* Use OpenSSL's libcrypto */
 
 #include <openssl/opensslv.h>
